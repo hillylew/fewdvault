@@ -19,34 +19,48 @@ permalink: "/recipes/{{ recipe.slug }}/"
         {% else %}
           <div class="-mt-1"></div>
         {% endif %}
-        <div class="pt-6 sm:pt-0 recipe-stats">
-          {% if recipe.source %}
-            <div class="text-sm leading-6 uppercase">
-              <a href="{{ recipe.source_url }}" class="self-end font-bold hover:underline focus:underline">{{ recipe.source }}</a>
+        <div class="pt-6 sm:pt-0 recipe-stats sm:flex sm:flex-col sm:justify-between">
+          <div>
+            {% if recipe.source %}
+              <div class="text-sm leading-6 uppercase">
+                <a href="{{ recipe.source_url }}" class="self-end font-bold hover:underline focus:underline">{{ recipe.source }}</a>
+              </div>
+            {% endif %}
+            {% if recipe.yield %}
+              <div>
+                <span class="field-label">Yield: </span>
+                <span>{{ recipe.yield }}</span>
+              </div>
+            {% endif %}
+            {% if recipe.total_time %}
+              <div>
+                <span class="field-label">Total Time: </span>
+                <span>{{ recipe.total_time }}</span>
+              </div>
+            {% endif %}
+            {% if recipe.tags %}
+              <div>
+                <span class="field-label">Categories: </span>
+                {% set tagList = recipe.tags %}
+                {% include "layouts/tags-linked.njk" %}
+              </div>
+            {% endif %}
+            <div class="my-6 text-lg leading-snug content">
+              {{ recipe.content | safe }}
             </div>
-          {% endif %}
-          {% if recipe.yield %}
-            <div>
-              <span class="field-label">Yield: </span>
-              <span>{{ recipe.yield }}</span>
-            </div>
-          {% endif %}
-          {% if recipe.total_time %}
-            <div>
-              <span class="field-label">Total Time: </span>
-              <span>{{ recipe.total_time }}</span>
-            </div>
-          {% endif %}
-          {% if recipe.tags %}
-            <div>
-              <span class="field-label">Categories: </span>
-              {% set tagList = recipe.tags %}
-              {% include "layouts/tags-linked.njk" %}
-            </div>
-          {% endif %}
-          <div class="my-6 text-lg leading-snug content">
-            {{ recipe.content | safe }}
           </div>
+          <label
+            class="inline-flex items-center gap-2 text-sm cursor-pointer select-none"
+            :class="!supported ? 'opacity-50 cursor-not-allowed' : ''"
+            for="wake-lock-toggle"
+            x-data="toggleScreenWake()"
+          >
+            <input type="checkbox" id="wake-lock-toggle" class="sr-only peer" x-model="enabled" :disabled="!supported" checked>
+            <span class="relative inline-block w-10 h-5 transition-colors bg-silver rounded-full peer-checked:bg-red peer-checked:[&>span]:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-outer-space peer-focus-visible:ring-offset-2">
+              <span class="absolute top-0.5 left-0.5 w-4 h-4 transition-transform bg-white rounded-full"></span>
+            </span>
+            <strong>Keep screen awake</strong>
+          </label>
         </div>
       </div>
       <div class="mt-6">
@@ -80,3 +94,68 @@ permalink: "/recipes/{{ recipe.slug }}/"
     </div>
   </div>
 </main>
+
+<script>
+  function toggleScreenWake() {
+    return {
+      enabled: true,
+      supported: 'wakeLock' in navigator,
+      lock: null,
+
+      init() {
+        if (!this.supported) {
+          this.enabled = false;
+          return;
+        }
+
+        this.$watch('enabled', (isEnabled) => {
+          if (isEnabled) {
+            this.requestWakeLock();
+          } else {
+            this.releaseWakeLock();
+          }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            this.requestWakeLock();
+          }
+        });
+
+        window.addEventListener('pagehide', () => this.releaseWakeLock());
+        window.addEventListener('pageshow', () => this.requestWakeLock());
+
+        this.requestWakeLock();
+      },
+
+      requestWakeLock() {
+        if (!this.enabled || !this.supported || this.lock || document.visibilityState !== 'visible') {
+          return;
+        }
+
+        navigator.wakeLock.request('screen').then((requestedLock) => {
+          this.lock = requestedLock;
+          requestedLock.addEventListener('release', () => {
+            if (this.lock === requestedLock) {
+              this.lock = null;
+            }
+          });
+        }).catch((err) => {
+          console.error('Screen Wake Lock request failed:', err);
+        });
+      },
+
+      releaseWakeLock() {
+        if (!this.lock) {
+          return;
+        }
+
+        const activeLock = this.lock;
+        this.lock = null;
+        activeLock.release().catch((err) => {
+          console.error('Screen Wake Lock release failed:', err);
+        });
+      }
+    }       
+  }
+</script>

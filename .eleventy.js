@@ -26,6 +26,7 @@ module.exports = eleventyConfig => {
   eleventyConfig.addPassthroughCopy({ "src/icons": "./" });
   eleventyConfig.addPassthroughCopy({ "src/uploads": "uploads" });
   eleventyConfig.addPassthroughCopy({ "src/fonts": "fonts" });
+  eleventyConfig.addPassthroughCopy({ "node_modules/alpinejs/dist/cdn.min.js": "js/alpine.min.js" });
 
   // Filters.
   eleventyConfig.addFilter("prettyDate", dateObject => {
